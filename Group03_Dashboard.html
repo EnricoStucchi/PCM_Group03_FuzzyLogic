@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Construction Site Productivity Model</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #222536;
+    --border: #2e3248;
+    --accent: #4a90d9;
+    --text: #c8cde8;
+    --text-muted: #6b7099;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 8px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  header .logo {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    border: 1px solid var(--accent);
+    padding: 3px 8px;
+    flex-shrink: 0;
+  }
+
+  header h1 { font-size: 14px; font-weight: 500; color: var(--text); }
+
+  header span {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: auto;
+    font-family: var(--mono);
+  }
+
+  .layout {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 41px);
+  }
+
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .panel {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 10px 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 2px;
+    flex-shrink: 0;
+  }
+
+  .section { flex-shrink: 0; }
+
+  .section-label {
+    font-size: 9px;
+    font-family: var(--mono);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-label.weather { color: #7eb8f7; }
+  .section-label.team    { color: #6ecfa0; }
+  .section-label.fatigue { color: #f7c97e; }
+  .section-label.exec    { color: #c97ef7; }
+
+  .field { margin-bottom: 6px; }
+
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .field label span.val {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text);
+    background: var(--surface2);
+    padding: 1px 6px;
+    border-radius: 3px;
+    min-width: 44px;
+    text-align: right;
+  }
+
+  .field label span.unit {
+    font-size: 9px;
+    color: var(--text-muted);
+    margin-left: 3px;
+  }
+
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+
+  .field.weather-field input[type=range]::-webkit-slider-thumb { background: #7eb8f7; }
+  .field.team-field    input[type=range]::-webkit-slider-thumb { background: #6ecfa0; }
+  .field.fatigue-field input[type=range]::-webkit-slider-thumb { background: #f7c97e; }
+  .field.exec-field    input[type=range]::-webkit-slider-thumb { background: #c97ef7; }
+
+  .canvas-area {
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: auto;
+  }
+
+  .canvas-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    align-self: flex-start;
+  }
+
+  .tree-wrapper { width: 100%; max-width: 680px; }
+
+  svg.tree { width: 100%; height: auto; overflow: visible; }
+
+  .node-input rect       { fill: #0d2540; stroke: #3a6ea8; stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .node-input text       { fill: #7eb8f7; font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; }
+  .node-intermediate rect { fill: #102a1e; stroke: #3a8a5a; stroke-width: 1.5; stroke-dasharray: 5 3; }
+  .node-intermediate text { fill: #6ecfa0; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; }
+  .node-output rect { fill: #2a0d0d; stroke: #c0392b; stroke-width: 2; }
+  .node-output text { fill: #ff7a6e; font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 700; }
+
+  .node-value { font-family: 'IBM Plex Mono', monospace; font-size: 10px; }
+  .node-input        .node-value { fill: #4a90d9; }
+  .node-intermediate .node-value { fill: #4ecb87; }
+  .node-output       .node-value { fill: #ff5a4a; }
+
+  line.edge { stroke: #2e3248; stroke-width: 1.5; }
+
+  .legend {
+    display: flex; gap: 20px; margin-top: 14px; align-self: flex-start;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10px; color: var(--text-muted);
+  }
+  .legend-dot { width: 11px; height: 11px; border-radius: 2px; border: 1.5px dashed; }
+  .legend-dot.inp { background: #0d2540; border-color: #3a6ea8; }
+  .legend-dot.mid { background: #102a1e; border-color: #3a8a5a; }
+  .legend-dot.out { background: #2a0d0d; border-color: #c0392b; border-style: solid; }
+
+  .prod-display {
+    margin-top: 14px;
+    align-self: stretch;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 22px;
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .prod-label {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+    color: var(--text-muted); text-transform: uppercase;
+  }
+  .prod-value {
+    font-family: var(--mono); font-size: 32px; font-weight: 600;
+    color: #ff7a6e; transition: color 0.5s;
+  }
+  .prod-bar-wrap {
+    flex: 1; margin: 0 24px; height: 7px;
+    background: var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .prod-bar {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, #c0392b, #ff7a6e);
+    transition: width 0.6s cubic-bezier(.4,0,.2,1); width: 0%;
+  }
+  .prod-tag {
+    font-size: 11px; font-weight: 600; padding: 5px 12px;
+    border-radius: 20px; font-family: var(--mono); transition: all 0.4s;
+  }
+  .prod-tag.low    { background: #2a0d0d; color: #ff7a6e; border: 1px solid #c0392b; }
+  .prod-tag.medium { background: #2a220d; color: #f7c97e; border: 1px solid #c08a00; }
+  .prod-tag.high   { background: #0d2a12; color: #6ecfa0; border: 1px solid #3a8a5a; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">FIS</div>
+  <h1>Hierarchical Fuzzy Productivity Model</h1>
+  <span>Sugeno Order-0 / Cantiere — Calibrato</span>
+</header>
+
+<div class="layout">
+<div class="main">
+
+  <aside class="panel">
+    <div class="panel-title">// Input Variables</div>
+
+    <div class="section">
+      <div class="section-label weather">◆ Weather Conditions</div>
+      <div class="field weather-field">
+        <label>Temperature <span><span class="val" id="v_temp">24</span><span class="unit">°C</span></span></label>
+        <input type="range" id="in_temp" min="0" max="60" step="1" value="24" oninput="runModel()">
+      </div>
+      <div class="field weather-field">
+        <label>Precipitation <span><span class="val" id="v_precip">0</span><span class="unit">mm</span></span></label>
+        <input type="range" id="in_precip" min="0" max="50" step="0.25" value="0" oninput="runModel()">
+      </div>
+      <div class="field weather-field">
+        <label>Wind <span><span class="val" id="v_wind">5</span><span class="unit">km/h</span></span></label>
+        <input type="range" id="in_wind" min="0" max="150" step="1" value="5" oninput="runModel()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label team">◆ Team Composition</div>
+      <div class="field team-field">
+        <label>Number of workers <span><span class="val" id="v_workers">5</span><span class="unit">ppl</span></span></label>
+        <input type="range" id="in_workers" min="0" max="12" step="1" value="5" oninput="runModel()">
+      </div>
+      <div class="field team-field">
+        <label>Level of experience <span><span class="val" id="v_experience">36</span><span class="unit">mo</span></span></label>
+        <input type="range" id="in_experience" min="0" max="60" step="1" value="36" oninput="runModel()">
+      </div>
+      <div class="field team-field">
+        <label>Internal relations <span><span class="val" id="v_relations">50</span><span class="unit">/100</span></span></label>
+        <input type="range" id="in_relations" min="0" max="100" step="1" value="50" oninput="runModel()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label fatigue" style="color:#f7c97e;">◆ Fatigue Factors</div>
+      <div class="field fatigue-field">
+        <label>Time of day <span><span class="val" id="v_time">14</span><span class="unit">h</span></span></label>
+        <input type="range" id="in_time" min="7" max="19" step="0.5" value="14" oninput="runModel()">
+      </div>
+      <div class="field fatigue-field">
+        <label>Shift duration <span><span class="val" id="v_duration">6</span><span class="unit">h</span></span></label>
+        <input type="range" id="in_duration" min="1" max="10" step="0.5" value="6" oninput="runModel()">
+      </div>
+      <div class="field fatigue-field">
+        <label>Consecutive days of work <span><span class="val" id="v_days">3</span><span class="unit">d</span></span></label>
+        <input type="range" id="in_days" min="1" max="5" step="1" value="3" oninput="runModel()">
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label exec" style="color:#c97ef7;">◆ Execution Variables</div>
+      <div class="field exec-field">
+        <label>Work area crowding <span><span class="val" id="v_crowding">15</span><span class="unit">m²/w</span></span></label>
+        <input type="range" id="in_crowding" min="2" max="60" step="1" value="15" oninput="runModel()">
+      </div>
+      <div class="field exec-field">
+        <label>Material availability <span><span class="val" id="v_material">90</span><span class="unit">/100</span></span></label>
+        <input type="range" id="in_material" min="0" max="100" step="1" value="90" oninput="runModel()">
+      </div>
+    </div>
+  </aside>
+
+  <div class="canvas-area">
+    <div class="canvas-title">// Hierarchical Fuzzy Tree — Sugeno Order-0 (Calibrated — AND=prod, wtaver)</div>
+
+    <div class="tree-wrapper">
+      <svg class="tree" viewBox="0 0 650 580" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L6,3 Z" fill="#3a4a6a"/>
+          </marker>
+        </defs>
+
+        <g class="node-input" transform="translate(160,58)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Temperature</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_temp">—</text>
+        </g>
+        <g class="node-input" transform="translate(160,98)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Precipitation</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_precip">—</text>
+        </g>
+        <g class="node-input" transform="translate(160,138)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Wind</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_wind">—</text>
+        </g>
+
+        <g class="node-input" transform="translate(160,238)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">N° of workers</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_workers">—</text>
+        </g>
+        <g class="node-input" transform="translate(160,278)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Level of experience</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_experience">—</text>
+        </g>
+        <g class="node-input" transform="translate(160,318)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Internal relations</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_relations">—</text>
+        </g>
+
+        <g class="node-input" transform="translate(10,408)">
+          <rect width="128" height="32" rx="3"/>
+          <text x="64" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Time of day</text>
+          <text class="node-value" x="64" y="24" text-anchor="middle" dominant-baseline="middle" id="t_time">—</text>
+        </g>
+        <g class="node-input" transform="translate(10,448)">
+          <rect width="128" height="32" rx="3"/>
+          <text x="64" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Shift duration</text>
+          <text class="node-value" x="64" y="24" text-anchor="middle" dominant-baseline="middle" id="t_duration">—</text>
+        </g>
+        <g class="node-input" transform="translate(10,488)">
+          <rect width="128" height="32" rx="3"/>
+          <text x="64" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Consec. days of work</text>
+          <text class="node-value" x="64" y="24" text-anchor="middle" dominant-baseline="middle" id="t_days">—</text>
+        </g>
+
+        <g class="node-intermediate" transform="translate(160,434)">
+          <rect width="140" height="40" rx="4"/>
+          <text x="70" y="14" text-anchor="middle" dominant-baseline="middle" font-size="12">Fatigue</text>
+          <text class="node-value" x="70" y="29" text-anchor="middle" dominant-baseline="middle" id="t_out_fatigue">—</text>
+        </g>
+
+        <g class="node-input" transform="translate(160,492)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Work area crowding</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_crowding">—</text>
+        </g>
+        <g class="node-input" transform="translate(160,532)">
+          <rect width="140" height="32" rx="3"/>
+          <text x="70" y="11" text-anchor="middle" dominant-baseline="middle" font-size="10.5">Material availability</text>
+          <text class="node-value" x="70" y="24" text-anchor="middle" dominant-baseline="middle" id="t_material">—</text>
+        </g>
+
+        <g class="node-intermediate" transform="translate(322,74)">
+          <rect width="120" height="40" rx="4"/>
+          <text x="60" y="14" text-anchor="middle" dominant-baseline="middle" font-size="12.5">Weather</text>
+          <text class="node-value" x="60" y="29" text-anchor="middle" dominant-baseline="middle" id="t_out_weather">—</text>
+        </g>
+        <g class="node-intermediate" transform="translate(322,274)">
+          <rect width="120" height="40" rx="4"/>
+          <text x="60" y="14" text-anchor="middle" dominant-baseline="middle" font-size="12.5">Teamwork</text>
+          <text class="node-value" x="60" y="29" text-anchor="middle" dominant-baseline="middle" id="t_out_teamwork">—</text>
+        </g>
+        <g class="node-intermediate" transform="translate(322,504)">
+          <rect width="120" height="40" rx="4"/>
+          <text x="60" y="14" text-anchor="middle" dominant-baseline="middle" font-size="12.5">Execution</text>
+          <text class="node-value" x="60" y="29" text-anchor="middle" dominant-baseline="middle" id="t_out_execution">—</text>
+        </g>
+
+        <g class="node-output" transform="translate(464,279)">
+          <rect width="148" height="62" rx="5"/>
+          <text x="74" y="15" text-anchor="middle" dominant-baseline="middle" font-size="9" fill="#ff7a6e" letter-spacing="2">OUTPUT</text>
+          <text x="74" y="32" text-anchor="middle" dominant-baseline="middle" font-size="14">Productivity</text>
+          <text class="node-value" x="74" y="50" text-anchor="middle" dominant-baseline="middle" font-size="13" id="t_out_prod">—</text>
+        </g>
+
+        <line class="edge" x1="300" y1="74"  x2="320" y2="94"  marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="114" x2="320" y2="94"  marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="154" x2="320" y2="94"  marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="254" x2="320" y2="294" marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="294" x2="320" y2="294" marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="334" x2="320" y2="294" marker-end="url(#arr)"/>
+        <line class="edge" x1="138" y1="424" x2="158" y2="454" marker-end="url(#arr)"/>
+        <line class="edge" x1="138" y1="464" x2="158" y2="454" marker-end="url(#arr)"/>
+        <line class="edge" x1="138" y1="504" x2="158" y2="454" marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="454" x2="320" y2="524" marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="508" x2="320" y2="524" marker-end="url(#arr)"/>
+        <line class="edge" x1="300" y1="548" x2="320" y2="524" marker-end="url(#arr)"/>
+        <line class="edge" x1="442" y1="94"  x2="462" y2="310" marker-end="url(#arr)"/>
+        <line class="edge" x1="442" y1="294" x2="462" y2="310" marker-end="url(#arr)"/>
+        <line class="edge" x1="442" y1="524" x2="462" y2="310" marker-end="url(#arr)"/>
+      </svg>
+
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot inp"></div> Raw inputs</div>
+        <div class="legend-item"><div class="legend-dot mid"></div> Intermediate outputs</div>
+        <div class="legend-item"><div class="legend-dot out"></div> Final output</div>
+      </div>
+
+      <div class="prod-display">
+        <div>
+          <div class="prod-label">Final Productivity</div>
+          <div class="prod-value" id="prod-num">—</div>
+        </div>
+        <div class="prod-bar-wrap">
+          <div class="prod-bar" id="prod-bar"></div>
+        </div>
+        <div class="prod-tag medium" id="prod-tag">–</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// =============================================================
+// SUGENO ORDER-0 ENGINE — mirrors POSTCALIBRAZIONE.m EXACTLY
+//
+// MATLAB sugfis defaults:
+//   AndMethod       = 'prod'    <-- PRODUCT (not min!)
+//   DefuzzMethod    = 'wtaver'  <-- weighted average, ALL rules contribute
+//   Each rule fires independently; no max-aggregation per output class.
+//   output = sum(firing_i * constant_i) / sum(firing_i)
+// =============================================================
+
+function trapmf(x, a, b, c, d) {
+  if (x <= a) return (a === b) ? 1.0 : 0.0;
+  if (x >= d) return (c === d) ? 1.0 : 0.0;
+  if (x >= b && x <= c) return 1.0;
+  if (x > a && x < b) return (b - a) === 0 ? 1.0 : (x - a) / (b - a);
+  return (d - c) === 0 ? 1.0 : (d - x) / (d - c);
+}
+
+function trimf(x, a, b, c) {
+  if (x <= a || x >= c) return 0.0;
+  if (x <= b) return (b - a) === 0 ? 1.0 : (x - a) / (b - a);
+  return (c - b) === 0 ? 1.0 : (c - x) / (c - b);
+}
+
+// MATLAB AND=prod: multiply membership values
+function andProd(a, b, c) { return a * b * c; }
+
+// MATLAB wtaver: weighted average over ALL rules (no aggregation)
+function wtaver(rules, constants) {
+  let num = 0, den = 0;
+  for (let i = 0; i < rules.length; i++) {
+    num += rules[i] * constants[i];
+    den += rules[i];
+  }
+  return den === 0 ? 50.0 : num / den;
+}
+
+// =============================================================
+// 1.1 WEATHER FIS — CALIBRATED
+// Constants: Adverse=14.5, Mildly_Adverse=25.5, Transitional=44,
+//            Mostly_Favorable=69.5, Favorable=90.5
+// =============================================================
+function evalWeather(temp, precip, wind) {
+  const T_Low   = trapmf(temp, -3.161, 0.4079, 10.37, 21.09);
+  const T_Ideal = trapmf(temp, 9.516, 19.34, 26.68, 35.85);
+  const T_High  = trapmf(temp, 24.09, 36.78, 45.47, 51.52);
+
+  const P_Light    = trapmf(precip, -7.675, -1.096, 1.487, 7.025);
+  const P_Moderate = trapmf(precip, 2.859, 9.387, 19.37, 32.13);
+  const P_Heavy    = trapmf(precip, 18.84, 29.89, 57.65, 67.24);
+
+  const W_Weak     = trapmf(wind, -32.41, -2.714, 8.784, 27.23);
+  const W_Moderate = trapmf(wind, 10.95, 29.13, 52.88, 84.18);
+  const W_Severe   = trapmf(wind, 51.49, 84.77, 151, 175.7);
+
+  // 27 rules — constants per rule
+  const strengths = [
+    andProd(T_Low, W_Weak, P_Light),      // MA=25.5
+    andProd(T_Low, W_Weak, P_Moderate),   // A=14.5
+    andProd(T_Low, W_Weak, P_Heavy),      // A=14.5
+    andProd(T_Low, W_Moderate, P_Light),  // A=14.5
+    andProd(T_Low, W_Moderate, P_Moderate), // A=14.5
+    andProd(T_Low, W_Moderate, P_Heavy),  // A=14.5
+    andProd(T_Low, W_Severe, P_Light),    // A=14.5
+    andProd(T_Low, W_Severe, P_Moderate), // A=14.5
+    andProd(T_Low, W_Severe, P_Heavy),    // A=14.5
+    andProd(T_Ideal, W_Weak, P_Light),    // F=90.5
+    andProd(T_Ideal, W_Weak, P_Moderate), // T=44
+    andProd(T_Ideal, W_Weak, P_Heavy),    // A=14.5
+    andProd(T_Ideal, W_Moderate, P_Light),    // MF=69.5
+    andProd(T_Ideal, W_Moderate, P_Moderate), // MA=25.5
+    andProd(T_Ideal, W_Moderate, P_Heavy),    // A=14.5
+    andProd(T_Ideal, W_Severe, P_Light),   // MA=25.5
+    andProd(T_Ideal, W_Severe, P_Moderate),// A=14.5
+    andProd(T_Ideal, W_Severe, P_Heavy),   // A=14.5
+    andProd(T_High, W_Weak, P_Light),     // MA=25.5
+    andProd(T_High, W_Weak, P_Moderate),  // A=14.5
+    andProd(T_High, W_Weak, P_Heavy),     // A=14.5
+    andProd(T_High, W_Moderate, P_Light), // A=14.5
+    andProd(T_High, W_Moderate, P_Moderate), // A=14.5
+    andProd(T_High, W_Moderate, P_Heavy), // A=14.5
+    andProd(T_High, W_Severe, P_Light),   // A=14.5
+    andProd(T_High, W_Severe, P_Moderate),// A=14.5
+    andProd(T_High, W_Severe, P_Heavy),   // A=14.5
+  ];
+  const constants = [
+    25.5,14.5,14.5, 14.5,14.5,14.5, 14.5,14.5,14.5,
+    90.5, 44, 14.5,  69.5,25.5,14.5, 25.5,14.5,14.5,
+    25.5,14.5,14.5,  14.5,14.5,14.5, 14.5,14.5,14.5,
+  ];
+  return wtaver(strengths, constants);
+}
+
+// =============================================================
+// 1.2 TEAMWORK FIS — CALIBRATED
+// Constants: SI=5, I=30, M=55, A=80, H=95
+// =============================================================
+function evalTeamwork(team, exp, rel) {
+  const Te_U  = trapmf(team, -0.722, -0.122, 3.375, 7.106);
+  const Te_O  = trimf(team, 3.784, 8.085, 11.23);
+  const Te_Ov = trapmf(team, 8.736, 12.06, 13.9, 14.5);
+
+  const E_Low = trapmf(exp, -11.29, -1.613, 6.958, 19.79);
+  const E_Med = trimf(exp, 11.08, 28.53, 50.41);
+  const E_Hi  = trapmf(exp, 38.45, 52.01, 64.91, 75.14);
+
+  const R_Frag = trapmf(rel, -12.33, -1.821, 16.73, 40.54);
+  const R_Func = trimf(rel, 25.13, 49.33, 74.07);
+  const R_Coh  = trapmf(rel, 60.59, 86.6, 111.9, 122.9);
+
+  const strengths = [
+    andProd(E_Low,Te_U,R_Frag), andProd(E_Low,Te_U,R_Func), andProd(E_Low,Te_U,R_Coh),
+    andProd(E_Low,Te_O,R_Frag), andProd(E_Low,Te_O,R_Func), andProd(E_Low,Te_O,R_Coh),
+    andProd(E_Low,Te_Ov,R_Frag),andProd(E_Low,Te_Ov,R_Func),andProd(E_Low,Te_Ov,R_Coh),
+    andProd(E_Med,Te_U,R_Frag), andProd(E_Med,Te_U,R_Func), andProd(E_Med,Te_U,R_Coh),
+    andProd(E_Med,Te_O,R_Frag), andProd(E_Med,Te_O,R_Func), andProd(E_Med,Te_O,R_Coh),
+    andProd(E_Med,Te_Ov,R_Frag),andProd(E_Med,Te_Ov,R_Func),andProd(E_Med,Te_Ov,R_Coh),
+    andProd(E_Hi,Te_U,R_Frag),  andProd(E_Hi,Te_U,R_Func),  andProd(E_Hi,Te_U,R_Coh),
+    andProd(E_Hi,Te_O,R_Frag),  andProd(E_Hi,Te_O,R_Func),  andProd(E_Hi,Te_O,R_Coh),
+    andProd(E_Hi,Te_Ov,R_Frag), andProd(E_Hi,Te_Ov,R_Func), andProd(E_Hi,Te_Ov,R_Coh),
+  ];
+  const constants = [
+     5, 30, 55,   30, 55, 80,   5, 30, 55,
+    30, 55, 80,   55, 80, 95,  30, 55, 80,
+    55, 80, 95,   80, 95, 95,  55, 80, 95,
+  ];
+  return wtaver(strengths, constants);
+}
+
+// =============================================================
+// 1.3 FATIGUE FIS — CALIBRATED
+// Constants: VL=15, L=35, M=55, H=75, E=95
+// =============================================================
+function evalFatigue(time, dur, days) {
+  const Ti_E = trapmf(time, 6.059, 6.817, 9.245, 11.75);
+  const Ti_M = trimf(time, 10.02, 13.06, 16.29);
+  const Ti_L = trapmf(time, 14.15, 17.15, 19.46, 20.25);
+
+  const D_S  = trapmf(dur, -0.2312, 0.7688, 3.011, 5.437);
+  const D_St = trapmf(dur, 3.447, 5.86, 8.358, 10.36);
+  const D_L  = trapmf(dur, 8.188, 10.19, 11.69, 12.69);
+
+  const Cd_F  = trapmf(days, -0.03845, 0.9615, 1.761, 3.298);
+  const Cd_M  = trimf(days, 1.994, 3.064, 4.312);
+  const Cd_Ma = trapmf(days, 3.036, 4.35, 5.568, 6.568);
+
+  const strengths = [
+    andProd(Ti_E,D_S,Cd_F),  andProd(Ti_E,D_S,Cd_M),  andProd(Ti_E,D_S,Cd_Ma),
+    andProd(Ti_E,D_St,Cd_F), andProd(Ti_E,D_St,Cd_M), andProd(Ti_E,D_St,Cd_Ma),
+    andProd(Ti_E,D_L,Cd_F),  andProd(Ti_E,D_L,Cd_M),  andProd(Ti_E,D_L,Cd_Ma),
+    andProd(Ti_M,D_S,Cd_F),  andProd(Ti_M,D_S,Cd_M),  andProd(Ti_M,D_S,Cd_Ma),
+    andProd(Ti_M,D_St,Cd_F), andProd(Ti_M,D_St,Cd_M), andProd(Ti_M,D_St,Cd_Ma),
+    andProd(Ti_M,D_L,Cd_F),  andProd(Ti_M,D_L,Cd_M),  andProd(Ti_M,D_L,Cd_Ma),
+    andProd(Ti_L,D_S,Cd_F),  andProd(Ti_L,D_S,Cd_M),  andProd(Ti_L,D_S,Cd_Ma),
+    andProd(Ti_L,D_St,Cd_F), andProd(Ti_L,D_St,Cd_M), andProd(Ti_L,D_St,Cd_Ma),
+    andProd(Ti_L,D_L,Cd_F),  andProd(Ti_L,D_L,Cd_M),  andProd(Ti_L,D_L,Cd_Ma),
+  ];
+  const constants = [
+    15, 35, 55,   35, 55, 75,   55, 75, 95,
+    35, 55, 75,   55, 75, 75,   75, 95, 95,
+    55, 75, 75,   75, 95, 95,   75, 95, 95,
+  ];
+  return wtaver(strengths, constants);
+}
+
+// =============================================================
+// 1.4 EXECUTION FIS — CALIBRATED
+// Constants: VP=14, P=34, F=54, A=74, O=94
+// =============================================================
+function evalExecution(fatigue, crowding, material) {
+  const F_L  = trapmf(fatigue, -16.03, -1.488, 23.36, 43.14);
+  const F_M  = trimf(fatigue, 27.67, 52.88, 77.29);
+  const F_H  = trapmf(fatigue, 63.88, 83.1, 114.7, 129.2);
+
+  const Cr_L = trapmf(crowding, -8.92, -1.18, 10.74, 20.35);
+  const Cr_O = trimf(crowding, 14.93, 28.56, 47.9);
+  const Cr_H = trapmf(crowding, 35.63, 50.84, 65.3, 75.87);
+
+  const Ma_L = trapmf(material, -13.3, -2.296, 20.89, 45.48);
+  const Ma_M = trimf(material, 28.98, 52.17, 76.53);
+  const Ma_H = trapmf(material, 60.91, 82.26, 112, 124);
+
+  const strengths = [
+    andProd(F_L,Cr_L,Ma_L),  andProd(F_L,Cr_L,Ma_M),  andProd(F_L,Cr_L,Ma_H),
+    andProd(F_L,Cr_O,Ma_L),  andProd(F_L,Cr_O,Ma_M),  andProd(F_L,Cr_O,Ma_H),
+    andProd(F_L,Cr_H,Ma_L),  andProd(F_L,Cr_H,Ma_M),  andProd(F_L,Cr_H,Ma_H),
+    andProd(F_M,Cr_L,Ma_L),  andProd(F_M,Cr_L,Ma_M),  andProd(F_M,Cr_L,Ma_H),
+    andProd(F_M,Cr_O,Ma_L),  andProd(F_M,Cr_O,Ma_M),  andProd(F_M,Cr_O,Ma_H),
+    andProd(F_M,Cr_H,Ma_L),  andProd(F_M,Cr_H,Ma_M),  andProd(F_M,Cr_H,Ma_H),
+    andProd(F_H,Cr_L,Ma_L),  andProd(F_H,Cr_L,Ma_M),  andProd(F_H,Cr_L,Ma_H),
+    andProd(F_H,Cr_O,Ma_L),  andProd(F_H,Cr_O,Ma_M),  andProd(F_H,Cr_O,Ma_H),
+    andProd(F_H,Cr_H,Ma_L),  andProd(F_H,Cr_H,Ma_M),  andProd(F_H,Cr_H,Ma_H),
+  ];
+  const constants = [
+    14, 54, 74,   34, 74, 94,   14, 34, 54,
+    14, 34, 54,   34, 54, 74,   14, 34, 54,
+    14, 14, 34,   14, 34, 54,   14, 14, 34,
+  ];
+  return wtaver(strengths, constants);
+}
+
+// =============================================================
+// 1.5 PRODUCTIVITY MASTER FIS — CALIBRATED
+// Constants: VL=11.5, L=31.5, M=51.5, H=71.5, VH=91.5
+// =============================================================
+function evalProductivity(climate, teamEff, exec) {
+  const Cl_A = trapmf(climate, -12.43, -2.006, 17.51, 38.31);
+  const Cl_T = trimf(climate, 24.81, 48.71, 74.45);
+  const Cl_F = trapmf(climate, 60.67, 80.99, 110.3, 121.7);
+
+  const TE_I  = trapmf(teamEff, -16.59, -2.593, 18.9, 44.59);
+  const TE_A  = trimf(teamEff, 29.35, 48.88, 71.49);
+  const TE_HP = trapmf(teamEff, 56.32, 81.33, 111.4, 125.4);
+
+  const Ex_P = trapmf(exec, -13.37, -1.611, 21.05, 45.54);
+  const Ex_A = trimf(exec, 29.47, 50.36, 71.84);
+  const Ex_O = trapmf(exec, 58.21, 82.26, 111.7, 124);
+
+  const strengths = [
+    andProd(TE_I,Cl_A,Ex_P),  andProd(TE_I,Cl_A,Ex_A),  andProd(TE_I,Cl_A,Ex_O),
+    andProd(TE_I,Cl_T,Ex_P),  andProd(TE_I,Cl_T,Ex_A),  andProd(TE_I,Cl_T,Ex_O),
+    andProd(TE_I,Cl_F,Ex_P),  andProd(TE_I,Cl_F,Ex_A),  andProd(TE_I,Cl_F,Ex_O),
+    andProd(TE_A,Cl_A,Ex_P),  andProd(TE_A,Cl_A,Ex_A),  andProd(TE_A,Cl_A,Ex_O),
+    andProd(TE_A,Cl_T,Ex_P),  andProd(TE_A,Cl_T,Ex_A),  andProd(TE_A,Cl_T,Ex_O),
+    andProd(TE_A,Cl_F,Ex_P),  andProd(TE_A,Cl_F,Ex_A),  andProd(TE_A,Cl_F,Ex_O),
+    andProd(TE_HP,Cl_A,Ex_P), andProd(TE_HP,Cl_A,Ex_A), andProd(TE_HP,Cl_A,Ex_O),
+    andProd(TE_HP,Cl_T,Ex_P), andProd(TE_HP,Cl_T,Ex_A), andProd(TE_HP,Cl_T,Ex_O),
+    andProd(TE_HP,Cl_F,Ex_P), andProd(TE_HP,Cl_F,Ex_A), andProd(TE_HP,Cl_F,Ex_O),
+  ];
+  const constants = [
+    11.5, 31.5, 51.5,   11.5, 31.5, 51.5,   31.5, 51.5, 71.5,
+    11.5, 51.5, 51.5,   31.5, 51.5, 71.5,   51.5, 71.5, 71.5,
+    31.5, 51.5, 71.5,   51.5, 71.5, 91.5,   51.5, 91.5, 91.5,
+  ];
+  return wtaver(strengths, constants);
+}
+
+// =============================================================
+// UI
+// =============================================================
+function g(id) { return parseFloat(document.getElementById(id).value); }
+
+function runModel() {
+  const temp     = g('in_temp');
+  const precip   = g('in_precip');
+  const wind     = g('in_wind');
+  const workers  = g('in_workers');
+  const exp      = g('in_experience');
+  const rel      = g('in_relations');
+  const time     = g('in_time');
+  const dur      = g('in_duration');
+  const days     = g('in_days');
+  const crowding = g('in_crowding');
+  const material = g('in_material');
+
+  document.getElementById('v_temp').textContent       = temp.toFixed(0);
+  document.getElementById('v_precip').textContent     = precip.toFixed(2);
+  document.getElementById('v_wind').textContent       = wind.toFixed(0);
+  document.getElementById('v_workers').textContent    = workers.toFixed(0);
+  document.getElementById('v_experience').textContent = exp.toFixed(0);
+  document.getElementById('v_relations').textContent  = rel.toFixed(0);
+  document.getElementById('v_time').textContent       = time.toFixed(1);
+  document.getElementById('v_duration').textContent   = dur.toFixed(1);
+  document.getElementById('v_days').textContent       = days.toFixed(0);
+  document.getElementById('v_crowding').textContent   = crowding.toFixed(0);
+  document.getElementById('v_material').textContent   = material.toFixed(0);
+
+  document.getElementById('t_temp').textContent       = temp + ' °C';
+  document.getElementById('t_precip').textContent     = precip.toFixed(2) + ' mm';
+  document.getElementById('t_wind').textContent       = wind + ' km/h';
+  document.getElementById('t_workers').textContent    = workers + ' ppl';
+  document.getElementById('t_experience').textContent = exp + ' mo';
+  document.getElementById('t_relations').textContent  = rel + '/100';
+  document.getElementById('t_time').textContent       = time.toFixed(1) + ' h';
+  document.getElementById('t_duration').textContent   = dur.toFixed(1) + ' h';
+  document.getElementById('t_days').textContent       = days + ' d';
+  document.getElementById('t_crowding').textContent   = crowding + ' m²/w';
+  document.getElementById('t_material').textContent   = material + '/100';
+
+  // FIS cascade — exact fistree order from MATLAB
+  const outFatigue      = evalFatigue(time, dur, days);
+  const outWeather      = evalWeather(temp, precip, wind);
+  const outTeamwork     = evalTeamwork(workers, exp, rel);
+  const outExecution    = evalExecution(outFatigue, crowding, material);
+  const outProductivity = evalProductivity(outWeather, outTeamwork, outExecution);
+
+  document.getElementById('t_out_fatigue').textContent   = outFatigue.toFixed(1) + '/100';
+  document.getElementById('t_out_weather').textContent   = outWeather.toFixed(1) + '/100';
+  document.getElementById('t_out_teamwork').textContent  = outTeamwork.toFixed(1) + '/100';
+  document.getElementById('t_out_execution').textContent = outExecution.toFixed(1) + '/100';
+  document.getElementById('t_out_prod').textContent      = outProductivity.toFixed(1);
+
+  document.getElementById('prod-num').textContent = outProductivity.toFixed(1);
+  document.getElementById('prod-bar').style.width = outProductivity + '%';
+
+  const tag = document.getElementById('prod-tag');
+  if (outProductivity < 33.3) {
+    tag.textContent = 'VERY LOW / LOW'; tag.className = 'prod-tag low';
+  } else if (outProductivity < 62.5) {
+    tag.textContent = 'MEDIUM'; tag.className = 'prod-tag medium';
+  } else {
+    tag.textContent = 'HIGH / VERY HIGH'; tag.className = 'prod-tag high';
+  }
+}
+
+runModel();
+</script>
+</body>
+</html>
